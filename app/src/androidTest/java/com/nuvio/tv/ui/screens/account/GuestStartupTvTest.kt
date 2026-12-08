@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.account
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -7,7 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,13 +31,14 @@ class GuestStartupTvTest {
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             waitFor(hasText(context.getString(R.string.experience_mode_choose_title)))
             compose.onNode(hasText(context.getString(R.string.auth_qr_continue_without_account))).assertDoesNotExist()
-            compose.onNode(button(context.getString(R.string.experience_mode_advanced))).performClick()
+            compose.onNode(hasClickAction() and hasText(context.getString(R.string.experience_mode_advanced)))
+                .performSemanticsAction(SemanticsActions.OnClick)
 
             val home = hasContentDescription(context.getString(R.string.nav_home))
             val layout = button(context.getString(R.string.layout_selection_continue))
             waitFor(home or layout)
             if (compose.onAllNodes(layout).fetchSemanticsNodes().isNotEmpty()) {
-                compose.onNode(layout).performClick()
+                compose.onAllNodes(layout).onLast().performSemanticsAction(SemanticsActions.OnClick)
             }
             waitFor(home)
 
