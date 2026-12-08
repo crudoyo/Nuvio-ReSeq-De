@@ -83,6 +83,7 @@ fun cmakePath(path: String): String {
     return resolved.absolutePath.replace("\\", "/")
 }
 
+val reseqDeTv = providers.gradleProperty("reseqDeTv").orNull == "true"
 val stabilityFixtures = providers.gradleProperty("stabilityFixtures").orNull == "true"
 val localBetaNumber = providers.gradleProperty("localBetaNumber").orNull?.also { require(it.matches(Regex("[1-9][0-9]*"))) }
 val localProperties = Properties().apply {
@@ -260,6 +261,10 @@ android {
 
     externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+
+    if (reseqDeTv) {
+        sourceSets.maybeCreate("fullDebug").res.srcDir("src/reseqDe/res")
     }
 
     signingConfigs {
@@ -453,7 +458,11 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(stamp, WriteReleaseRevision::outputDirectory)
     }
     onVariants(selector().withBuildType("debug").withFlavor("distribution" to "full")) { variant ->
-        variant.applicationId.set("io.github.abbaskip.nuvioreseq.iptvdebug")
+        if (reseqDeTv) {
+            variant.applicationId.set("io.github.crudoyo.nuvioreseq.de")
+        } else {
+            variant.applicationId.set("io.github.abbaskip.nuvioreseq.iptvdebug")
+        }
     }
     if (stabilityFixtures) {
         onVariants(selector().withBuildType("debug").withFlavor("distribution" to "mobile")) { variant ->

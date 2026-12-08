@@ -1439,6 +1439,7 @@
     <string name="account_signed_in_label">Angemeldet</string>
     <string name="account_total_label">Gesamt</string>
     <string name="account_loading_sync">Synchronisierungsdaten werden geladen\u2026</string>
+    <string name="account_sign_in_unconfigured">Für die Anmeldung ist ein eingerichteter Server nötig. Du kannst ReSeq mit einem lokalen Profil nutzen.</string>
     <string name="account_sign_out">Abmelden</string>
 
     <!-- AuthSignInScreen -->

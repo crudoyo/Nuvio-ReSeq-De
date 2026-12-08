@@ -19,6 +19,10 @@ data class ServerConfiguration(
     val deviceLoginWebBaseUrl: String? = null,
     val avatarPublicBaseUrl: String? = null
 ) {
+    val canSignIn: Boolean
+        get() = backendUrl.toHttpUrlOrNull() != null && publishableKey.isNotBlank() &&
+            (capabilities.emailPasswordAuth || capabilities.tvLogin)
+
     val isSecure: Boolean
         get() = backendUrl.startsWith("https://", ignoreCase = true)
 

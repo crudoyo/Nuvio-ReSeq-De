@@ -97,8 +97,10 @@ class AccountViewModel @Inject constructor(
     private var qrLoginPollAttempt: Int = 0
     private var qrLoginExchangeInFlight: Boolean = false
 
+    val canSignIn: Boolean get() = authManager.canSignIn
+
     val usesEmailPasswordLogin: Boolean
-        get() = serverConfiguration.isCustom && serverConfiguration.capabilities.emailPasswordAuth
+        get() = canSignIn && serverConfiguration.isCustom && serverConfiguration.capabilities.emailPasswordAuth
 
     init {
         observeAuthState()

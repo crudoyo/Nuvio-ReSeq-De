@@ -95,7 +95,11 @@ class AuthManager @Inject constructor(
     private val startupAuthLock = Any()
     private val authHttpClient = if (serverConfiguration.isCustom) customServerHttpClient else httpClient
 
-    private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
+    val canSignIn: Boolean = serverConfiguration.canSignIn
+
+    private val _authState = MutableStateFlow<AuthState>(
+        if (canSignIn) AuthState.Loading else AuthState.SignedOut
+    )
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private var cachedEffectiveUserId: String? = null
@@ -104,7 +108,7 @@ class AuthManager @Inject constructor(
     private var startupAuthCompleted = false
 
     init {
-        observeSessionStatus()
+        if (canSignIn) observeSessionStatus()
     }
 
     private fun observeSessionStatus() {

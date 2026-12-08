@@ -97,7 +97,7 @@ fun AuthQrSignInScreen(
     val isSignedIn = fullAccount != null
     val isOnboardingMode = onContinue != null
     val useEmailLogin = viewModel.usesEmailPasswordLogin
-    val useQrLogin = !useEmailLogin
+    val useQrLogin = viewModel.canSignIn && !useEmailLogin
     val isApproved = remember(uiState.qrLoginStatus) {
         uiState.qrLoginStatus?.contains("approved", ignoreCase = true) == true
     }
@@ -114,9 +114,6 @@ fun AuthQrSignInScreen(
 
     fun continueFromAuthScreen() {
         exitRequested = true
-        if (onContinue != null && !isSignedIn) {
-            viewModel.signOut()
-        }
         viewModel.clearQrLoginSession()
         if (onContinue != null) {
             onContinue()
@@ -155,8 +152,8 @@ fun AuthQrSignInScreen(
         }
     }
 
-    LaunchedEffect(isApproved, uiState.isLoading) {
-        if (useQrLogin && isApproved && !uiState.isLoading) {
+    LaunchedEffect(isApproved, uiState.isLoading, exitRequested) {
+        if (useQrLogin && isApproved && !uiState.isLoading && !exitRequested) {
             viewModel.exchangeQrLogin()
         }
     }
@@ -208,6 +205,7 @@ fun AuthQrSignInScreen(
                 isSignedIn = isSignedIn,
                 isOnboardingMode = isOnboardingMode,
                 useEmailLogin = useEmailLogin,
+                useQrLogin = useQrLogin,
                 onSignIn = viewModel::signIn,
                 onRefreshOrSignOut = {
                     if (isSignedIn) {
@@ -321,13 +319,14 @@ private fun AuthQrLoginPane(
     isSignedIn: Boolean,
     isOnboardingMode: Boolean,
     useEmailLogin: Boolean,
+    useQrLogin: Boolean,
     onSignIn: (String, String) -> Unit,
     onRefreshOrSignOut: () -> Unit,
     onBackOrContinue: () -> Unit,
     initialFocusRequester: FocusRequester
 ) {
     val focusEmail = useEmailLogin && !isSignedIn
-    val focusMainAction = !focusEmail && !uiState.isLoading
+    val focusMainAction = (isSignedIn || useQrLogin) && !uiState.isLoading
     Column(
         modifier = modifier.padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -338,8 +337,10 @@ private fun AuthQrLoginPane(
                 stringResource(R.string.auth_qr_synced_data)
             } else if (useEmailLogin) {
                 stringResource(R.string.auth_email_instruction)
-            } else {
+            } else if (useQrLogin) {
                 stringResource(R.string.auth_qr_scan_instruction)
+            } else {
+                stringResource(R.string.account_sign_in_unconfigured)
             },
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = AuthTextSecondary,
@@ -367,7 +368,7 @@ private fun AuthQrLoginPane(
                 onSignIn = onSignIn,
                 initialFocusRequester = initialFocusRequester
             )
-        } else {
+        } else if (useQrLogin) {
             AuthQrCodeBlock(uiState = uiState)
         }
 
@@ -376,7 +377,7 @@ private fun AuthQrLoginPane(
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isSignedIn || !useEmailLogin) {
+            if (isSignedIn || useQrLogin) {
                 Button(
                     onClick = onRefreshOrSignOut,
                     enabled = !uiState.isLoading,
