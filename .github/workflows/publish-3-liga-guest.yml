@@ -1,0 +1,47 @@
+name: Publish the tested 3. Liga guest APK
+on:
+  push:
+    branches: [publish/3-liga-guest]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: 50db0a930abc297195d9e093e07cc618c73213ba
+      RELEASE_TAG: v1.2.1-3-liga-guest
+    steps:
+      - name: Fetch and verify the original signed build
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/16148732493/zip" > build.zip
+          echo '8f273495465180e3f3d12b7156c76a25205b509266c7ae21b4c532fc2e9bada4  build.zip' | sha256sum --check
+          unzip -q build.zip Nuvio-ReSeq-De-v1.2.1-3-liga-tv-debug.apk SHA256SUMS
+          sha256sum --check SHA256SUMS
+          mv Nuvio-ReSeq-De-v1.2.1-3-liga-tv-debug.apk 3liga.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify 3liga.apk
+          sha256sum 3liga.apk > SHA256SUMS.txt
+      - name: Publish the APK at the source commit
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Android-TV-Version von Nuvio ReSeq v1.2.1 mit der deutschen 3. Liga im Sports Hub.
+
+          **[APK direkt herunterladen](https://github.com/crudoyo/Nuvio-ReSeq-De/releases/download/v1.2.1-3-liga-guest/3liga.apk)**
+
+          Die App startet ohne eingerichteten Anmeldeserver direkt in die lokale Einrichtung.
+
+          Die universelle Debug-APK lässt sich als **Nuvio ReSeq DE** neben der bisherigen Testversion installieren. Die Liga findest du unter **Sports Hub → Pick Your Teams → Football → 3. Liga**.
+          NOTES
+          gh release create "$RELEASE_TAG" 3liga.apk SHA256SUMS.txt --repo "$GH_REPO" --target "$SOURCE_SHA" --prerelease \
+            --title 'Nuvio ReSeq DE v1.2.1 · 3. Liga mit Gaststart' --notes-file notes.md
+      - name: Check the public APK download
+        run: |
+          set -euo pipefail
+          url=$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json assets --jq '.assets[] | select(.name == "3liga.apk").url')
+          curl --fail --location --silent --show-error --retry 3 "$url" -o public.apk
+          cmp 3liga.apk public.apk
