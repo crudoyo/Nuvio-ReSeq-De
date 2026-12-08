@@ -83,7 +83,8 @@ fun cmakePath(path: String): String {
     return resolved.absolutePath.replace("\\", "/")
 }
 
-val reseqDeTv = providers.gradleProperty("reseqDeTv").orNull == "true"
+val reseqDeBuild = providers.gradleProperty("reseqDeBuild").orNull == "true" ||
+    providers.gradleProperty("reseqDeTv").orNull == "true"
 val stabilityFixtures = providers.gradleProperty("stabilityFixtures").orNull == "true"
 val localBetaNumber = providers.gradleProperty("localBetaNumber").orNull?.also { require(it.matches(Regex("[1-9][0-9]*"))) }
 val localProperties = Properties().apply {
@@ -263,8 +264,9 @@ android {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }
 
-    if (reseqDeTv) {
+    if (reseqDeBuild) {
         sourceSets.maybeCreate("fullDebug").res.srcDir("src/reseqDe/res")
+        sourceSets.maybeCreate("mobileDebug").res.srcDir("src/reseqDe/res")
     }
 
     signingConfigs {
@@ -279,10 +281,10 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = !reseqDeTv
+            isDebuggable = !reseqDeBuild
             isMinifyEnabled = false
 
-            buildConfigField("boolean", "IS_DEBUG_BUILD", (!reseqDeTv).toString())
+            buildConfigField("boolean", "IS_DEBUG_BUILD", (!reseqDeBuild).toString())
             buildConfigField("String", "SENTRY_ENVIRONMENT", buildConfigString("debug"))
 
             // Dev environment (from local.dev.properties)
@@ -356,7 +358,7 @@ android {
 
     splits {
         abi {
-            isEnable = !buildingAppBundle && !reseqDeTv
+            isEnable = !buildingAppBundle && !reseqDeBuild
             reset()
             if (localBetaNumber != null) include("armeabi-v7a", "arm64-v8a")
             else include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -458,14 +460,18 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(stamp, WriteReleaseRevision::outputDirectory)
     }
     onVariants(selector().withBuildType("debug").withFlavor("distribution" to "full")) { variant ->
-        if (reseqDeTv) {
+        if (reseqDeBuild) {
             variant.applicationId.set("io.github.crudoyo.nuvioreseq.de.account")
         } else {
             variant.applicationId.set("io.github.abbaskip.nuvioreseq.iptvdebug")
         }
     }
-    if (stabilityFixtures) {
-        onVariants(selector().withBuildType("debug").withFlavor("distribution" to "mobile")) { variant ->
+    onVariants(selector().withBuildType("debug").withFlavor("distribution" to "mobile")) { variant ->
+        if (reseqDeBuild) {
+            variant.applicationId.set("io.github.crudoyo.nuvioreseq.de.mobile")
+            variant.buildConfigFields.put("FEATURE_IN_APP_UPDATES_ENABLED",
+                com.android.build.api.variant.BuildConfigField("boolean", "false", "ReSeq DE uses its own release channel"))
+        } else if (stabilityFixtures) {
             variant.applicationId.set("io.github.abbaskip.nuvioreseq.mobile.debug")
         }
     }
