@@ -37,8 +37,10 @@ class GuestStartupTvTest {
             val home = hasContentDescription(context.getString(R.string.nav_home))
             val layout = button(context.getString(R.string.layout_selection_continue))
             waitFor(home or layout)
-            if (compose.onAllNodes(layout).fetchSemanticsNodes().isNotEmpty()) {
-                compose.onAllNodes(layout).onLast().performSemanticsAction(SemanticsActions.OnClick)
+            val layoutActions = compose.onAllNodes(layout)
+            val layoutCount = layoutActions.fetchSemanticsNodes().size
+            if (layoutCount > 0) {
+                layoutActions[layoutCount - 1].performSemanticsAction(SemanticsActions.OnClick)
             }
             waitFor(home)
 
