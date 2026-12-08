@@ -2,7 +2,7 @@
 set -euo pipefail
 
 app_package=io.github.crudoyo.nuvioreseq.de.account
-app_apk=app/build/outputs/apk/full/debug/app-full-universal-debug.apk
+app_apk=app/build/outputs/apk/full/debug/app-full-debug.apk
 test_apk=$(find app/build/outputs/apk/androidTest/full/debug -name '*.apk' -print -quit)
 adb install -t "$app_apk"
 adb install -t "$test_apk"

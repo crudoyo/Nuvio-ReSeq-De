@@ -356,7 +356,7 @@ android {
 
     splits {
         abi {
-            isEnable = !buildingAppBundle
+            isEnable = !buildingAppBundle && !reseqDeTv
             reset()
             if (localBetaNumber != null) include("armeabi-v7a", "arm64-v8a")
             else include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")

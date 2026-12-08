@@ -33,10 +33,10 @@ jobs:
           ./gradlew :app:testFullDebugUnitTest --tests '*OpenLigaDbTest' \
             :app:assembleFullDebug :app:assembleFullDebugAndroidTest \
             -PreseqDeTv=true --init-script scripts/ci.gradle --max-workers=2 -PuseLocalFfmpegDecoder=false \
-            -Pkotlin.compiler.execution.strategy=in-process
+            -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Verify the universal TV APK
         run: |
-          apk=app/build/outputs/apk/full/debug/app-full-universal-debug.apk
+          apk=app/build/outputs/apk/full/debug/app-full-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           python3 .github/scripts/configure_nuvio_account.py "$RUNNER_TEMP/nuvio-reference.apk" "$apk"
           mkdir -p dist
