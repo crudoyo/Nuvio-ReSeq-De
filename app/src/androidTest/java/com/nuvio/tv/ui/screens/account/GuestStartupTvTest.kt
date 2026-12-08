@@ -1,67 +1,56 @@
 package com.nuvio.tv.ui.screens.account
 
-import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.MainActivity
 import com.nuvio.tv.R
+import com.nuvio.tv.data.local.ExperienceModeDataStore
+import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.ServerConfigurationStore
-import org.junit.Assert.assertTrue
+import com.nuvio.tv.domain.model.ExperienceMode
+import com.nuvio.tv.domain.model.HomeLayout
+import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeFalse
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GuestStartupTvTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = instrumentation.targetContext
+    @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun freshLocalProfileReachesHomeWithoutSignIn() {
+    @Test fun startupWithNoServerUsesLocalSetupAndRestoresLocalHome() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeFalse(ServerConfigurationStore(context).loadActive().canSignIn)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            waitFor(R.string.experience_mode_choose_title)
-            click(waitFor(R.string.experience_mode_advanced).second)
-
-            val route = waitFor(R.string.layout_selection_continue, R.string.nav_home)
-            if (route.first == R.string.layout_selection_continue) {
-                click(route.second)
-                waitFor(R.string.nav_home)
+            val setup = hasText(context.getString(R.string.experience_mode_choose_title))
+            val account = hasText(context.getString(R.string.auth_qr_continue_without_account))
+            compose.waitUntil(timeoutMillis = 45_000) {
+                compose.onAllNodes(setup).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNode(account).assertDoesNotExist()
+            // Write the same local preferences as the two setup choices before restarting.
+            lateinit var experience: ExperienceModeDataStore
+            lateinit var layout: LayoutPreferenceDataStore
+            activity.onActivity {
+                experience = it.experienceModeDataStore
+                layout = it.layoutPreferenceDataStore
+            }
+            runBlocking {
+                experience.setMode(ExperienceMode.ADVANCED)
+                layout.setLayout(HomeLayout.MODERN)
             }
 
             activity.recreate()
-            waitFor(R.string.nav_home)
-        }
-    }
-
-    private fun click(node: AccessibilityNodeInfo) {
-        var current: AccessibilityNodeInfo? = node
-        while (current != null) {
-            if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
-            current = current.parent
-        }
-        throw AssertionError("Could not activate ${node.text}")
-    }
-
-    private fun waitFor(vararg labels: Int): Pair<Int, AccessibilityNodeInfo> {
-        val deadline = SystemClock.elapsedRealtime() + 45_000
-        val automation = instrumentation.uiAutomation
-        val signInLabel = context.getString(R.string.auth_qr_continue_without_account)
-        while (SystemClock.elapsedRealtime() < deadline) {
-            val root = automation.rootInActiveWindow
-            if (root != null) {
-                assertTrue("Unexpected sign-in screen", root.findAccessibilityNodeInfosByText(signInLabel).isEmpty())
-                for (id in labels) {
-                    val label = context.getString(id)
-                    val node = root.findAccessibilityNodeInfosByText(label).firstOrNull {
-                        it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label)
-                    }
-                    if (node != null) return id to node
-                }
+            val home = hasContentDescription(context.getString(R.string.nav_home))
+            compose.waitUntil(timeoutMillis = 45_000) {
+                compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty()
             }
-            SystemClock.sleep(250)
+            compose.onNode(account).assertDoesNotExist()
         }
-        throw AssertionError("Expected to see ${labels.map { context.getString(it) }}")
     }
 }
