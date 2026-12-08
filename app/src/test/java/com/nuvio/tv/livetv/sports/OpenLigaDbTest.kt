@@ -61,6 +61,23 @@ class OpenLigaDbTest {
         assertEquals("21", rows.first().values["points"])
     }
 
+    @Test fun standingsAndFixturesUseTheSamePngCrests() {
+        val oldLogo = "https://upload.wikimedia.org/wikipedia/en/c/c8/Msv_duisburg%28new%29.svg"
+        val duisburg = """{"teamId":107,"teamName":"MSV Duisburg","teamIconUrl":"$oldLogo"}"""
+        val stuttgart = """{"teamId":184,"teamName":"VfB Stuttgart II"}"""
+        val fixture = match.replace("""{"teamId":1,"teamName":"Home FC","shortName":"Home"}""", duisburg)
+            .replace("""{"teamId":2,"teamName":"Away FC"}""", stuttgart)
+        val teams = OpenLigaDb.parseSeason("[$fixture]", 2026, now)!!.teams.associate { it.id to it.logo }
+        val rows = OpenLigaDb.parseTable("[$duisburg,$stuttgart]", now)!!.groups.single().rows
+
+        assertEquals("https://www.footylogos.com/dls/logo/rgba-v1/msv-duisburg.png", teams["107"])
+        assertEquals("https://a.espncdn.com/i/teamlogos/soccer/500/134.png", teams["184"])
+        assertEquals(teams, rows.associate { it.id to it.logo })
+        assertEquals(teams["107"], OpenLigaDb.teamCrest("107", oldLogo))
+        assertEquals("https://example.com/new-team.png", OpenLigaDb.teamCrest("9999", "https://example.com/new-team.png"))
+        assertNull(OpenLigaDb.teamCrest("9999", "http://example.com/new-team.png"))
+    }
+
     @Test fun seasonBoundaryUsesBerlinTime() {
         assertEquals(2025, OpenLigaDb.seasonYear(Instant.parse("2026-06-30T21:59:59Z").toEpochMilli()))
         assertEquals(2026, OpenLigaDb.seasonYear(Instant.parse("2026-06-30T22:00:00Z").toEpochMilli()))

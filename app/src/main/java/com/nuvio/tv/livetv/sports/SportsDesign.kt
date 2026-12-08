@@ -197,16 +197,20 @@ internal fun EventMark(ev: SportsEvent, league: League?, size: Dp) {
 /** Team badge first, then a national flag, then initials for teams without either. */
 @Composable
 internal fun TeamLogo(team: TeamInfo?, size: Dp) {
-    var badgeFailed by remember(team?.logo) { mutableStateOf(false) }
+    // Followed teams and saved pages may still carry older OpenLigaDB image URLs.
+    val logo = if (team != null && team.leagueId == OpenLigaDb.LEAGUE_ID) {
+        OpenLigaDb.teamCrest(team.id, team.logo)
+    } else team?.logo
+    var badgeFailed by remember(logo) { mutableStateOf(false) }
     val flag = remember(team?.fullName) { nationalFlagCode(team) }
     var flagFailed by remember(flag) { mutableStateOf(false) }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (team?.logo != null && !badgeFailed) {
+        if (logo != null && !badgeFailed) {
             Box(
                 Modifier.size(size * 0.86f).clip(CircleShape)
                     .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
             )
-            AsyncImage(model = team.logo, contentDescription = null, contentScale = ContentScale.Fit,
+            AsyncImage(model = logo, contentDescription = null, contentScale = ContentScale.Fit,
                 onError = { badgeFailed = true }, modifier = Modifier.size(size))
         } else {
             val c = teamColor(team)

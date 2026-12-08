@@ -62,6 +62,35 @@ internal class OpenLigaDb(private val file: File, private val fetch: suspend (In
         private const val RETRY = 5 * 60_000L
         private const val MAX_AGE = 7 * 86_400_000L
 
+        // SoccerDE's verified 3. Liga crests, keyed by OpenLigaDB's club IDs.
+        private val crestUrls = mapOf(
+            "23" to "alemannia-aachen",
+            "102" to "hansa-rostock",
+            "107" to "msv-duisburg",
+            "109" to "rot-weiss-essen",
+            "114" to "sc-verl",
+            "126" to "tsv-havelse",
+            "171" to "fc-ingolstadt",
+            "174" to "sv-wehen-wiesbaden",
+            "181" to "jahn-regensburg",
+            "185" to "fortuna-dusseldorf",
+            "188" to "preussen-munster",
+            "398" to "wurzburger-kickers",
+            "417" to "1-fc-saarbrucken",
+            "529" to "sg-sonnenhof-grossaspach",
+            "553" to "waldhof-mannheim",
+            "599" to "sv-meppen",
+            "1718" to "fortuna-koln",
+            "2199" to "viktoria-koln",
+        ).mapValues { (_, slug) -> "https://www.footylogos.com/dls/logo/rgba-v1/$slug.png" } + mapOf(
+            // The reserve teams use their parent clubs' ESPN crests.
+            "184" to "https://a.espncdn.com/i/teamlogos/soccer/500/134.png",
+            "2396" to "https://a.espncdn.com/i/teamlogos/soccer/500/7911.png",
+        )
+
+        fun teamCrest(teamId: String, providerLogo: String?): String? =
+            crestUrls[teamId] ?: providerLogo?.takeIf { it.startsWith("https://") }
+
         fun seasonYear(at: Long): Int {
             val date = Instant.ofEpochMilli(at).atZone(ZoneId.of("Europe/Berlin"))
             return if (date.monthValue >= 7) date.year else date.year - 1
@@ -69,12 +98,12 @@ internal class OpenLigaDb(private val file: File, private val fetch: suspend (In
 
         private fun JSONObject.text(key: String) = optString(key, "").takeUnless { it.isBlank() || it == "null" }
         private fun JSONObject.team(): TeamInfo? {
-            val id = optInt("teamId").takeIf { it > 0 } ?: return null
+            val id = optInt("teamId").takeIf { it > 0 }?.toString() ?: return null
             val name = text("teamName") ?: return null
             val short = text("shortName") ?: name
-            return TeamInfo(LEAGUE_ID, id.toString(), short, name,
+            return TeamInfo(LEAGUE_ID, id, short, name,
                 text("tla") ?: short.take(3).uppercase(Locale.ROOT), null, null, null,
-                text("teamIconUrl")?.takeIf { it.startsWith("https://") })
+                teamCrest(id, text("teamIconUrl")))
         }
 
         fun parseSeason(raw: String, year: Int, at: Long): Season? {
