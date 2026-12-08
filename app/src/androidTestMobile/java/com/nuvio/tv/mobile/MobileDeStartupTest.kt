@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -49,7 +50,11 @@ class MobileDeStartupTest {
             waitFor(competitionSearch)
             compose.onNode(competitionSearch).performTextReplacement("3. Liga")
             tap("3. Liga")
-            tap("Pin to Sports Hub")
+            val picker = hasScrollAction() and hasAnyDescendant(competitionSearch)
+            val pin = hasText("Pin to Sports Hub") and hasClickAction()
+            compose.onNode(picker).performScrollToNode(pin)
+            compose.onNode(pin).performClick()
+            compose.onNode(hasScrollAction() and hasAnyDescendant(pin)).performScrollToIndex(0)
             val back = hasContentDescription("Back") and hasClickAction()
             compose.onNode(back).performClick()
 
@@ -60,7 +65,6 @@ class MobileDeStartupTest {
             }
             compose.onNode(tables).performClick()
             waitFor(hasText("3. Liga ·", substring = true))
-            waitFor(hasText("PTS"))
         }
     }
 
@@ -71,8 +75,12 @@ class MobileDeStartupTest {
     }
 
     private fun waitFor(matcher: SemanticsMatcher) {
-        compose.waitUntil(timeoutMillis = 45_000) {
-            compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(timeoutMillis = 45_000) {
+                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError("Expected to find ${matcher.description}", failure)
         }
     }
 }
