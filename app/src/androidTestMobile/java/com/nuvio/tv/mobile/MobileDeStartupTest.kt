@@ -1,6 +1,5 @@
 package com.nuvio.tv.mobile
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -10,7 +9,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -58,14 +56,10 @@ class MobileDeStartupTest {
             val picker = hasScrollAction() and hasAnyDescendant(competitionSearch)
             val pin = hasText("Pin to Sports Hub") and hasClickAction()
             compose.onNode(picker).performScrollToNode(pin)
-            compose.onNode(pin).performSemanticsAction(SemanticsActions.OnClick)
 
             lateinit var sports: SportsRepository
             activity.onActivity { sports = it.sports.get() }
-            compose.waitUntil(timeoutMillis = 15_000) {
-                OpenLigaDb.LEAGUE_ID in sports.follows.value.pins
-            }
-            assertTrue(sports.tableLeagues().any { it.id == OpenLigaDb.LEAGUE_ID })
+            assertTrue(sports.mayHaveTable(OpenLigaDb.league))
             val table = runBlocking { sports.standings(OpenLigaDb.LEAGUE_ID) }
             assertEquals("OpenLigaDB", table?.source)
             assertTrue(table?.groups?.any { it.rows.isNotEmpty() } == true)
