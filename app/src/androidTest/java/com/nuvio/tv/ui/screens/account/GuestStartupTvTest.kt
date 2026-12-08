@@ -1,66 +1,67 @@
 package com.nuvio.tv.ui.screens.account
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.printToString
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.MainActivity
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.ServerConfigurationStore
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GuestStartupTvTest {
-    @get:Rule val compose = createEmptyComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
 
     @Test fun freshLocalProfileReachesHomeWithoutSignIn() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeFalse(ServerConfigurationStore(context).loadActive().canSignIn)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            waitFor(hasText(context.getString(R.string.experience_mode_choose_title)))
-            compose.onNode(hasText(context.getString(R.string.auth_qr_continue_without_account))).assertDoesNotExist()
-            compose.onNode(hasClickAction() and hasText(context.getString(R.string.experience_mode_advanced)))
-                .performSemanticsAction(SemanticsActions.OnClick)
+            waitFor(R.string.experience_mode_choose_title)
+            click(waitFor(R.string.experience_mode_advanced).second)
 
-            val home = hasContentDescription(context.getString(R.string.nav_home))
-            val layout = button(context.getString(R.string.layout_selection_continue))
-            waitFor(home or layout)
-            val layoutActions = compose.onAllNodes(layout)
-            val layoutCount = layoutActions.fetchSemanticsNodes().size
-            if (layoutCount > 0) {
-                layoutActions[layoutCount - 1].performSemanticsAction(SemanticsActions.OnClick)
+            val route = waitFor(R.string.layout_selection_continue, R.string.nav_home)
+            if (route.first == R.string.layout_selection_continue) {
+                click(route.second)
+                waitFor(R.string.nav_home)
             }
-            waitFor(home)
 
             activity.recreate()
-            waitFor(home)
+            waitFor(R.string.nav_home)
         }
     }
 
-    private fun button(label: String): SemanticsMatcher {
-        val text = hasText(label)
-        return hasClickAction() and (text or hasAnyDescendant(text))
+    private fun click(node: AccessibilityNodeInfo) {
+        var current: AccessibilityNodeInfo? = node
+        while (current != null) {
+            if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            current = current.parent
+        }
+        throw AssertionError("Could not activate ${node.text}")
     }
 
-    private fun waitFor(matcher: SemanticsMatcher) {
-        try {
-            compose.waitUntil(timeoutMillis = 45_000) {
-                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(vararg labels: Int): Pair<Int, AccessibilityNodeInfo> {
+        val deadline = SystemClock.elapsedRealtime() + 45_000
+        val automation = instrumentation.uiAutomation
+        val signInLabel = context.getString(R.string.auth_qr_continue_without_account)
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val root = automation.rootInActiveWindow
+            if (root != null) {
+                assertTrue("Unexpected sign-in screen", root.findAccessibilityNodeInfosByText(signInLabel).isEmpty())
+                for (id in labels) {
+                    val label = context.getString(id)
+                    val node = root.findAccessibilityNodeInfosByText(label).firstOrNull {
+                        it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label)
+                    }
+                    if (node != null) return id to node
+                }
             }
-        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
-            throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(6), failure)
+            SystemClock.sleep(250)
         }
+        throw AssertionError("Expected to see ${labels.map { context.getString(it) }}")
     }
 }
