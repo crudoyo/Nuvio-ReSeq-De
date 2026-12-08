@@ -279,10 +279,10 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = true
+            isDebuggable = !reseqDeTv
             isMinifyEnabled = false
 
-            buildConfigField("boolean", "IS_DEBUG_BUILD", "true")
+            buildConfigField("boolean", "IS_DEBUG_BUILD", (!reseqDeTv).toString())
             buildConfigField("String", "SENTRY_ENVIRONMENT", buildConfigString("debug"))
 
             // Dev environment (from local.dev.properties)
@@ -459,7 +459,7 @@ androidComponents {
     }
     onVariants(selector().withBuildType("debug").withFlavor("distribution" to "full")) { variant ->
         if (reseqDeTv) {
-            variant.applicationId.set("io.github.crudoyo.nuvioreseq.de")
+            variant.applicationId.set("io.github.crudoyo.nuvioreseq.de.account")
         } else {
             variant.applicationId.set("io.github.abbaskip.nuvioreseq.iptvdebug")
         }
