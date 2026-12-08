@@ -20,20 +20,8 @@ jobs:
           java-version: '21'
       - name: Use Google's Maven Central mirror on the hosted runner
         run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/central-mirror.gradle" <<'GRADLE'
-          beforeSettings { settings ->
-              def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
-              settings.pluginManagement.repositories.maven { url = uri(mirror) }
-              settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
-              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
-                  repos.withType(MavenArtifactRepository).configureEach {
-                      if (url.host == 'repo.maven.apache.org') url = uri(mirror)
-                  }
-              }
-          }
-          GRADLE
-      - uses: gradle/actions/setup-gradle@v4
+          sed -i 's@mavenCentral()@maven("https://maven-central.storage-download.googleapis.com/maven2")@g' settings.gradle.kts
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
       - name: Test the league integration and build the TV APK
