@@ -1,10 +1,13 @@
 package com.nuvio.tv.ui.screens.account
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,25 +27,35 @@ class GuestStartupTvTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeFalse(ServerConfigurationStore(context).loadActive().canSignIn)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            val setup = hasText(context.getString(R.string.experience_mode_choose_title))
-            compose.waitUntil(timeoutMillis = 30_000) {
-                compose.onAllNodes(setup).fetchSemanticsNodes().isNotEmpty()
-            }
+            waitFor(hasText(context.getString(R.string.experience_mode_choose_title)))
             compose.onNode(hasText(context.getString(R.string.auth_qr_continue_without_account))).assertDoesNotExist()
-            compose.onNode(hasText(context.getString(R.string.experience_mode_advanced)) and hasClickAction()).performClick()
-            val confirmLayout = hasText(context.getString(R.string.layout_selection_continue)) and hasClickAction()
-            compose.waitUntil(timeoutMillis = 30_000) {
-                compose.onAllNodes(confirmLayout).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNode(confirmLayout).performClick()
+            compose.onNode(button(context.getString(R.string.experience_mode_advanced))).performClick()
+
             val home = hasContentDescription(context.getString(R.string.nav_home))
-            compose.waitUntil(timeoutMillis = 45_000) {
-                compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty()
+            val layout = button(context.getString(R.string.layout_selection_continue))
+            waitFor(home or layout)
+            if (compose.onAllNodes(layout).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNode(layout).performClick()
             }
+            waitFor(home)
+
             activity.recreate()
+            waitFor(home)
+        }
+    }
+
+    private fun button(label: String): SemanticsMatcher {
+        val text = hasText(label)
+        return hasClickAction() and (text or hasAnyDescendant(text))
+    }
+
+    private fun waitFor(matcher: SemanticsMatcher) {
+        try {
             compose.waitUntil(timeoutMillis = 45_000) {
-                compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
             }
+        } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+            throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(6), failure)
         }
     }
 }

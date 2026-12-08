@@ -10,5 +10,8 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell am instrument -w -r \
     -e class com.nuvio.tv.ui.screens.account.GuestStartupTvTest \
     "$app_package.test/androidx.test.runner.AndroidJUnitRunner" | tee guest-startup.log
-rg -q '^INSTRUMENTATION_STATUS_CODE: 0' guest-startup.log
-rg -q '^OK \(1 test\)' guest-startup.log
+if ! grep -q '^INSTRUMENTATION_STATUS_CODE: 0' guest-startup.log ||
+   ! grep -q '^OK (1 test)' guest-startup.log; then
+    adb logcat -d -s AndroidRuntime
+    exit 1
+fi
