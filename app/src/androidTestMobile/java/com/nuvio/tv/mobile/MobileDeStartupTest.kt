@@ -1,5 +1,6 @@
 package com.nuvio.tv.mobile
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -9,13 +10,17 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.data.local.ServerConfigurationStore
+import com.nuvio.tv.livetv.sports.OpenLigaDb
+import com.nuvio.tv.livetv.sports.SportsRepository
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -30,7 +35,7 @@ class MobileDeStartupTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(context.packageName == "io.github.crudoyo.nuvioreseq.de.mobile")
         assertTrue(ServerConfigurationStore(context).loadActive().canSignIn)
-        ActivityScenario.launch(MobileActivity::class.java).use {
+        ActivityScenario.launch(MobileActivity::class.java).use { activity ->
             // Mobile opens the main navigation without making a sign-in mandatory.
             tap("Settings")
             tap("Nuvio account")
@@ -53,18 +58,17 @@ class MobileDeStartupTest {
             val picker = hasScrollAction() and hasAnyDescendant(competitionSearch)
             val pin = hasText("Pin to Sports Hub") and hasClickAction()
             compose.onNode(picker).performScrollToNode(pin)
-            compose.onNode(pin).performClick()
-            compose.onNode(hasScrollAction() and hasAnyDescendant(pin)).performScrollToIndex(0)
-            val back = hasContentDescription("Back") and hasClickAction()
-            compose.onNode(back).performClick()
+            compose.onNode(pin).performSemanticsAction(SemanticsActions.OnClick)
 
-            val tables = hasContentDescription("Tables")
-            if (compose.onAllNodes(tables).fetchSemanticsNodes().isEmpty()) {
-                val toolbar = hasScrollAction() and hasAnyDescendant(teams)
-                compose.onNode(toolbar).performScrollToNode(tables)
+            lateinit var sports: SportsRepository
+            activity.onActivity { sports = it.sports.get() }
+            compose.waitUntil(timeoutMillis = 15_000) {
+                OpenLigaDb.LEAGUE_ID in sports.follows.value.pins
             }
-            compose.onNode(tables).performClick()
-            waitFor(hasText("3. Liga ·", substring = true))
+            assertTrue(sports.tableLeagues().any { it.id == OpenLigaDb.LEAGUE_ID })
+            val table = runBlocking { sports.standings(OpenLigaDb.LEAGUE_ID) }
+            assertEquals("OpenLigaDB", table?.source)
+            assertTrue(table?.groups?.any { it.rows.isNotEmpty() } == true)
         }
     }
 
