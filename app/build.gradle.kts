@@ -469,7 +469,7 @@ androidComponents {
     onVariants(selector().withBuildType("debug").withFlavor("distribution" to "mobile")) { variant ->
         if (reseqDeBuild) {
             variant.applicationId.set("io.github.crudoyo.nuvioreseq.de.mobile")
-            variant.buildConfigFields.put("FEATURE_IN_APP_UPDATES_ENABLED",
+            checkNotNull(variant.buildConfigFields).put("FEATURE_IN_APP_UPDATES_ENABLED",
                 com.android.build.api.variant.BuildConfigField("boolean", "false", "ReSeq DE uses its own release channel"))
         } else if (stabilityFixtures) {
             variant.applicationId.set("io.github.abbaskip.nuvioreseq.mobile.debug")
