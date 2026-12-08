@@ -65,7 +65,7 @@ class MobileDeStartupTest {
     }
 
     private fun tap(text: String) {
-        val action = hasText(text) and hasClickAction()
+        val action = hasText(text) and hasClickAction() and !hasSetTextAction()
         waitFor(action)
         compose.onNode(action).performClick()
     }
