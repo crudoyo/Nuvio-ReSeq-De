@@ -73,6 +73,9 @@ internal class SportsFeeds {
         return if (league.schoolNames) Standings.withCollegeConferences(raw) { get("$url?level=3") } else raw
     }
 
+    suspend fun openLigaSeason(year: Int): String = get("https://api.openligadb.de/getmatchdata/bl3/$year")
+    suspend fun openLigaTable(year: Int): String = get("https://api.openligadb.de/getbltable/bl3/$year")
+
     // ------------------------------------------------------------------ sporting-events.org
 
     suspend fun fixturesRaw(slug: String): String = get("https://sporting-events.org/data/$slug.json")

@@ -37,7 +37,7 @@ internal object SportsCompetitions {
         raw.groupBy(::identity).values.forEach { group ->
             // Keep a real team feed ahead of a guide-only alias, with the built-in ESPN feed first.
             val preferred = group.minBy { when {
-                it.espnPath != null -> 0
+                it.espnPath != null || it.id == OpenLigaDb.LEAGUE_ID -> 0
                 it.id.startsWith("tsdb/") && it.kind == LeagueKind.TEAMS -> 1
                 !it.id.startsWith("taxonomy/") -> 2
                 else -> 3
@@ -82,7 +82,7 @@ internal object SportsCompetitions {
     )
 
     fun hasTeams(id: String): Boolean = id == InternationalCricket.LEAGUE_ID || sources(id).any {
-        it.kind == LeagueKind.TEAMS && (it.espnPath != null || it.id.startsWith("tsdb/") || it.id.startsWith("ca/"))
+        it.kind == LeagueKind.TEAMS && it.hasTeamSource()
     }
 
     /** Merge complete provider lists and retain followed teams even when a partial feed omits them. */
@@ -94,3 +94,6 @@ internal object SportsCompetitions {
             .distinctBy { SportsTaxonomy.normalize(it.fullName) }.sortedBy { it.fullName.lowercase() }
     }
 }
+
+internal fun League.hasTeamSource(): Boolean = espnPath != null || id.startsWith("ca/") ||
+    (id.startsWith("tsdb/") && kind == LeagueKind.TEAMS) || id == OpenLigaDb.LEAGUE_ID

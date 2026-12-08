@@ -2736,6 +2736,26 @@
               "source": ""
             },
             {
+              "id": "football-soccer.domestic-football-leagues.de-3-liga",
+              "display": "3. Liga",
+              "synonyms": [
+                {
+                  "term": "3. Liga",
+                  "match": "standalone"
+                },
+                {
+                  "term": "Dritte Liga",
+                  "match": "standalone"
+                },
+                {
+                  "term": "German 3. Liga",
+                  "match": "standalone"
+                }
+              ],
+              "status": "current",
+              "source": "https://api.openligadb.de/getmatchdata/bl3"
+            },
+            {
               "id": "football-soccer.domestic-football-leagues.ligue-1",
               "display": "Ligue 1",
               "synonyms": [

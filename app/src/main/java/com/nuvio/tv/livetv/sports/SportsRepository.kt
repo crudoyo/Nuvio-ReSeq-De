@@ -86,6 +86,7 @@ class SportsRepository @Inject constructor(
     @Volatile private var tvNowFixtureMatches = emptyMap<String, List<ChannelMatch>>()
     private val sportsCache = SportsDiskCache.directory(context.filesDir, context.cacheDir)
     private val dir get() = sportsCache.apply { mkdirs() }
+    private val openLiga by lazy { OpenLigaDb(File(dir, "openliga-bl3.json"), feeds::openLigaSeason) }
     // Keep the existing file so earlier installations retain their confirmed scores.
     private val scoreCache = SportsScoreCache(File(sportsCache, "college-scores.json"))
 
@@ -228,6 +229,11 @@ class SportsRepository @Inject constructor(
         }).distinctBy { it.id }
     }.combine(baseData) { current, base ->
         (current + base).groupBy { it.id }.values.map { versions -> versions.maxBy { it.updatedAt ?: 0L } }
+    }.combine(openLiga.season) { current, season ->
+        if (season == null) current else {
+            val window = dayStart(-DAYS_BACK) until dayStart(DAYS_AHEAD + 1)
+            current + season.events.filter { it.startMs in window }
+        }
     }.combine(cricketData) { current, cricket ->
         CricketAustralia.merge(current, cricket.values.flatten())
     }.combine(broadcastEnrichment) { list, enriched ->
@@ -263,6 +269,11 @@ class SportsRepository @Inject constructor(
         val extra = (a.values.flatMap { it.events } + s.values.flatMap { it.events } + t.values.flatMap { it.events } + lu.values.flatMap { it.events })
             .filter { seen.add(dedupeKey(it)) }
         ev + extra
+    }.combine(openLiga.season) { current, season ->
+        if (season == null) current else {
+            val shown = current.asSequence().filter { it.leagueId == OpenLigaDb.LEAGUE_ID }.map { it.id }.toHashSet()
+            current + season.events.filterNot { it.id in shown }
+        }
     }
     private val discoveryChannels = combine(channelStore.displayChannels, prefs.settings, prefs.userState) { channels, live, user ->
         Triple(channels, live, user)
@@ -428,6 +439,18 @@ class SportsRepository @Inject constructor(
                     mappingAvailability.value = null
                     nextMappingBoundary = Long.MAX_VALUE
                 }, refresh = ::refreshMappingFeed)
+        }
+        scope.launch {
+            combine(channelLookupAllowed, settings, follows) { visible, settings, follows ->
+                visible && OpenLigaDb.LEAGUE_ID !in settings.hiddenLeagues &&
+                    SportsTaxonomy.accepts(OpenLigaDb.league, settings.excludedSportsNodes) &&
+                    (SportsCatalog.shown(OpenLigaDb.league, settings) || OpenLigaDb.LEAGUE_ID in followedLeagueIds(follows))
+            }.distinctUntilChanged().collectLatest { enabled ->
+                if (enabled) while (true) {
+                    openLiga.refresh()
+                    delay(5 * MINUTE)
+                }
+            }
         }
         scope.launch { matches.collect { rebuildLiveScores() } }
         scope.launch { discoverGuideFixtures() }
@@ -691,6 +714,10 @@ class SportsRepository @Inject constructor(
         val failed = java.util.concurrent.atomic.AtomicInteger()
         coroutineScopeFetch(activeLeagues()) { league ->
             gate.withPermit {
+                if (league.id == OpenLigaDb.LEAGUE_ID) {
+                    if (openLiga.refresh() == null) failed.incrementAndGet()
+                    return@withPermit
+                }
                 val zone = java.time.ZoneId.of(if (league.sport == Sport.CRICKET || league.id.startsWith("tsdb/")) "UTC" else "America/New_York")
                 val dates = SportsDaySchedule.dates(start, end, zone, if (league.id.startsWith("tsdb/")) "yyyy-MM-dd" else "yyyyMMdd")
                 val fetched = mutableListOf<SportsEvent>()
@@ -1954,7 +1981,7 @@ class SportsRepository @Inject constructor(
     /** Whether [league] might have a table (it's asked once; one without is left out after that). */
     fun mayHaveTable(league: League): Boolean {
         if (noTable.containsKey(league.id) && System.currentTimeMillis() - (noTable[league.id] ?: 0L) < 12 * HOUR) return false
-        if (league.id in CricketAustralia.domesticTables) return true
+        if (league.id == OpenLigaDb.LEAGUE_ID || league.id in CricketAustralia.domesticTables) return true
         if (league.guideOnly) return false
         if (league.id.startsWith("tsdb/")) return false
         if (league.espnPath == null) return false
@@ -2012,6 +2039,7 @@ class SportsRepository @Inject constructor(
             val file = File(dir, "table_${safe(key)}.json")
             val raw = sportsCatching {
                 if (series != null) cricketAustralia.seriesPage(series)
+                else if (leagueId == OpenLigaDb.LEAGUE_ID) feeds.openLigaTable(OpenLigaDb.seasonYear(now))
                 else if (leagueId.startsWith("tsdb/")) return@withContext null
                 else feeds.standingsRaw(league, Standings.espnUrl(league) ?: return@withContext null)
             }.getOrElse { e ->
@@ -2065,6 +2093,7 @@ class SportsRepository @Inject constructor(
 
     private fun parseTable(league: League, raw: String, at: Long, series: Int?): Standings? = runCatching {
         if (series != null) CricketAustralia.parseTable(league.id, raw, at)
+        else if (league.id == OpenLigaDb.LEAGUE_ID) OpenLigaDb.parseTable(raw, at)
         else if (league.id.startsWith("tsdb/")) Standings.parseTsdb(league, raw, at) else Standings.parseEspn(league, raw, at)
     }.getOrNull()?.takeIf { s -> s.groups.any { it.rows.isNotEmpty() } }
 
@@ -2121,13 +2150,12 @@ class SportsRepository @Inject constructor(
 
     suspend fun teams(league: League): List<TeamInfo> = withContext(Dispatchers.IO) {
         if (league.id == InternationalCricket.LEAGUE_ID) return@withContext InternationalCricket.teams
-        val loaded = SportsCompetitions.sources(league.id).filter {
-            it.espnPath != null || it.id.startsWith("ca/") || (it.id.startsWith("tsdb/") && it.kind == LeagueKind.TEAMS)
-        }.flatMap { sourceTeams(it) }
+        val loaded = SportsCompetitions.sources(league.id).filter(League::hasTeamSource).flatMap { sourceTeams(it) }
         SportsCompetitions.teams(league.id, loaded, follows.value)
     }
 
     private suspend fun sourceTeams(league: League): List<TeamInfo> = withContext(Dispatchers.IO) {
+        if (league.id == OpenLigaDb.LEAGUE_ID) return@withContext openLiga.refresh()?.teams.orEmpty()
         if (league.id.startsWith("tsdb/")) {
             if (tsdbTeams[league.id] == null) {
                 freeCached("teams_${safe(league.id)}", 24 * HOUR) {

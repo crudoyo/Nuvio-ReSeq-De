@@ -65,6 +65,8 @@ While watching Live TV in full screen at the live point, **tap Right** to open t
 
 Confirmed live fixtures use **LIVE**. Guide-only transmissions use **ON AIR**; explicit replay evidence can show **REPLAY**. A programme airing now does not establish that the original match is live. Confirmed live events take priority over guide broadcasts and replays, ahead of upcoming events.
 
+In this fork, open **Sports Hub → Pick Your Teams → Football → 3. Liga** to follow the German third division or individual clubs. The fixture list, results and standings use [OpenLigaDB](https://www.openligadb.de/) data under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/).
+
 A shared catalogue is refreshed by this repository’s scheduled GitHub workflow and served from [our public sports feed](https://abbaskip.github.io/Nuvio-ReSeq/sports-base.json). Selective live-score requests, local EPG matching and caches keep device requests bounded. ESPN, TheSportsDB and sporting-events.org remain public data dependencies; their free coverage and availability vary. The feed contains public sporting metadata, never users’ playlists or account data.
 
 Optional Gemini assistance uses **your own key**, entered in Settings. It is not required for ordinary deterministic channel matching, and its suggestions are not treated as verified broadcast evidence. No personal Gemini or TVDB key is supplied with the app.

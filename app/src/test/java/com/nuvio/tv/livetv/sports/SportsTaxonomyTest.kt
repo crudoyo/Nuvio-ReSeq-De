@@ -22,7 +22,7 @@ class SportsTaxonomyTest {
         val categories = original.flatMap { it.children }
         assertEquals(52, categories.count { it.id != "basketball.high-school-basketball" })
         assertEquals("basketball", categories.single { it.id == "basketball.high-school-basketball" }.parentId)
-        assertEquals(405, original.sumOf { it.children.sumOf { c -> c.children.size } })
+        assertEquals(406, original.sumOf { it.children.sumOf { c -> c.children.size } })
         assertEquals(SportsTaxonomy.nodes.size, SportsTaxonomy.byId.size)
         assertTrue(SportsTaxonomy.nodes.all { SportsTaxonomy.enabled(it.id, emptySet()) })
     }
